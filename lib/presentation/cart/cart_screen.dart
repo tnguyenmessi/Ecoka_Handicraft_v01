@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../data/services/cart_provider.dart';
-import '../../../data/services/order_provider.dart';
+import '../../../data/providers/cart_provider.dart';
+import '../../../data/providers/order_provider.dart';
 
-class CartScreen extends StatefulWidget {
+class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
 
   @override
-  State<CartScreen> createState() => _CartScreenState();
+  ConsumerState<CartScreen> createState() => _CartScreenState();
 }
 
-class _CartScreenState extends State<CartScreen> {
+class _CartScreenState extends ConsumerState<CartScreen> {
   final _addressController = TextEditingController();
   String _selectedPaymentMethod = 'Cash';
   bool _isProcessing = false;
@@ -24,29 +24,26 @@ class _CartScreenState extends State<CartScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cartState = ref.watch(cartProvider);
+    final cartNotifier = ref.read(cartProvider.notifier);
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('Giỏ hàng'),
         actions: [
-          Consumer<CartProvider>(
-            builder: (context, cart, child) {
-              if (cart.hasItems) {
-                return TextButton(
-                  onPressed: () => _showClearCartDialog(),
-                  child: const Text(
-                    'Xóa tất cả',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                );
-              }
-              return const SizedBox.shrink();
-            },
-          ),
+          if (cartState.cart.isNotEmpty)
+            TextButton(
+              onPressed: () => _showClearCartDialog(),
+              child: const Text(
+                'Xóa tất cả',
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
         ],
       ),
-      body: Consumer<CartProvider>(
-        builder: (context, cart, child) {
-          if (cart.isEmpty) {
+      body: Builder(
+        builder: (context) {
+          if (cartState.cart.isEmpty) {
             return _buildEmptyCart();
           }
 
@@ -55,14 +52,14 @@ class _CartScreenState extends State<CartScreen> {
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.all(16),
-                  itemCount: cart.items.length,
+                  itemCount: cartState.cart.items.length,
                   itemBuilder: (context, index) {
-                    final item = cart.items[index];
-                    return _buildCartItem(item, cart);
+                    final item = cartState.cart.items[index];
+                    return _buildCartItem(item, cartNotifier);
                   },
                 ),
               ),
-              _buildCheckoutSection(cart),
+              _buildCheckoutSection(cartState, cartNotifier),
             ],
           );
         },
@@ -105,7 +102,7 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _buildCartItem(item, CartProvider cart) {
+  Widget _buildCartItem(item, CartNotifier cartNotifier) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -177,7 +174,7 @@ class _CartScreenState extends State<CartScreen> {
                             InkWell(
                               onTap: () {
                                 if (item.quantity > 1) {
-                                  cart.updateQuantity(item.productId, item.quantity - 1);
+                                  cartNotifier.updateQuantity(item.productId, item.quantity - 1);
                                 } else {
                                   _showRemoveDialog(item.productId, item.productName);
                                 }
@@ -196,7 +193,7 @@ class _CartScreenState extends State<CartScreen> {
                             ),
                             InkWell(
                               onTap: () {
-                                cart.updateQuantity(item.productId, item.quantity + 1);
+                                cartNotifier.updateQuantity(item.productId, item.quantity + 1);
                               },
                               child: const Padding(
                                 padding: EdgeInsets.all(4),
@@ -230,7 +227,7 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _buildCheckoutSection(CartProvider cart) {
+  Widget _buildCheckoutSection(CartState cartState, CartNotifier cartNotifier) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -258,7 +255,7 @@ class _CartScreenState extends State<CartScreen> {
                   ),
                 ),
                 Text(
-                  '${cart.totalAmount.toStringAsFixed(0)} ₫',
+                  '${cartState.cart.totalAmount.toStringAsFixed(0)} ₫',
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -309,7 +306,7 @@ class _CartScreenState extends State<CartScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              context.read<CartProvider>().removeFromCart(productId);
+              ref.read(cartProvider.notifier).removeFromCart(productId);
               Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -333,7 +330,7 @@ class _CartScreenState extends State<CartScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              context.read<CartProvider>().clearCart();
+              ref.read(cartProvider.notifier).clearCart();
               Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -453,19 +450,19 @@ class _CartScreenState extends State<CartScreen> {
 
     setState(() => _isProcessing = true);
 
-    final cartProvider = context.read<CartProvider>();
-    final orderProvider = context.read<OrderProvider>();
+    final cartNotifier = ref.read(cartProvider.notifier);
+    final orderNotifier = ref.read(orderProvider.notifier);
 
-    final success = await orderProvider.createOrder(
+    final success = await orderNotifier.createOrder(
       shippingAddress: _addressController.text,
       paymentMethod: _selectedPaymentMethod,
-      orderItems: cartProvider.getOrderItems(),
+      orderItems: cartNotifier.getOrderItems(),
     );
 
     setState(() => _isProcessing = false);
 
     if (success && mounted) {
-      await cartProvider.clearCart();
+      await cartNotifier.clearCart();
       Navigator.pop(context); // Close bottom sheet
       
       showDialog(
@@ -491,9 +488,10 @@ class _CartScreenState extends State<CartScreen> {
         ),
       );
     } else if (mounted) {
+      final orderState = ref.read(orderProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(orderProvider.error ?? 'Đặt hàng thất bại'),
+          content: Text(orderState.error ?? 'Đặt hàng thất bại'),
           backgroundColor: AppTheme.errorColor,
         ),
       );

@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../data/services/auth_provider.dart';
+import '../../../../data/providers/auth_provider.dart';
 
-class RegisterScreen extends StatefulWidget {
+class RegisterScreen extends ConsumerStatefulWidget {
   final VoidCallback? onRegisterSuccess;
 
   const RegisterScreen({super.key, this.onRegisterSuccess});
 
   @override
-  State<RegisterScreen> createState() => _RegisterScreenState();
+  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends State<RegisterScreen> {
+class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -37,8 +37,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final authProvider = context.read<AuthProvider>();
-    final success = await authProvider.register(
+    final authNotifier = ref.read(authProvider.notifier);
+    final authState = ref.read(authProvider);
+    final success = await authNotifier.register(
       username: _usernameController.text.trim(),
       email: _emailController.text.trim(),
       password: _passwordController.text,
@@ -57,14 +58,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       Navigator.pop(context); // Quay lại màn hình login
       widget.onRegisterSuccess?.call();
-    } else if (mounted && authProvider.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(authProvider.error!),
-          backgroundColor: AppTheme.errorColor,
-        ),
-      );
-      authProvider.clearError();
+    } else if (mounted && authState.error != null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(authState.error!),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+      }
+      authNotifier.clearError();
     }
   }
 
@@ -239,14 +242,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 32),
                 
                 // Register Button
-                Consumer<AuthProvider>(
-                  builder: (context, auth, child) {
+                Builder(
+                  builder: (context) {
+                    final authState = ref.watch(authProvider);
                     return ElevatedButton(
-                      onPressed: auth.isLoading ? null : _handleRegister,
+                      onPressed: authState.isLoading ? null : _handleRegister,
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      child: auth.isLoading
+                      child: authState.isLoading
                           ? const SizedBox(
                               height: 20,
                               width: 20,

@@ -1,50 +1,52 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/order.dart';
-import '../../../data/services/order_provider.dart';
+import '../../../data/providers/order_provider.dart';
 import 'order_detail_screen.dart';
 
-class OrderListScreen extends StatefulWidget {
+class OrderListScreen extends ConsumerStatefulWidget {
   const OrderListScreen({super.key});
 
   @override
-  State<OrderListScreen> createState() => _OrderListScreenState();
+  ConsumerState<OrderListScreen> createState() => _OrderListScreenState();
 }
 
-class _OrderListScreenState extends State<OrderListScreen> {
+class _OrderListScreenState extends ConsumerState<OrderListScreen> {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<OrderProvider>().loadOrders();
+      ref.read(orderProvider.notifier).loadOrders();
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final orderState = ref.watch(orderProvider);
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('Lịch sử đơn hàng'),
       ),
-      body: Consumer<OrderProvider>(
-        builder: (context, provider, child) {
-          if (provider.isLoading) {
+      body: Builder(
+        builder: (context) {
+          if (orderState.isLoading) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          if (provider.error != null) {
+          if (orderState.error != null) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Icon(Icons.error_outline, size: 48, color: Colors.grey),
                   const SizedBox(height: 16),
-                  Text(provider.error!),
+                  Text(orderState.error!),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: () => provider.loadOrders(),
+                    onPressed: () => ref.read(orderProvider.notifier).loadOrders(),
                     child: const Text('Thử lại'),
                   ),
                 ],
@@ -52,7 +54,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
             );
           }
 
-          if (provider.orders.isEmpty) {
+          if (orderState.orders.isEmpty) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -81,12 +83,12 @@ class _OrderListScreenState extends State<OrderListScreen> {
           }
 
           return RefreshIndicator(
-            onRefresh: () => provider.loadOrders(),
+            onRefresh: () => ref.read(orderProvider.notifier).loadOrders(),
             child: ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: provider.orders.length,
+              itemCount: orderState.orders.length,
               itemBuilder: (context, index) {
-                final order = provider.orders[index];
+                final order = orderState.orders[index];
                 return _buildOrderCard(order);
               },
             ),

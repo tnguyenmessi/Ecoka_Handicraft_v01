@@ -1,28 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/product.dart';
-import '../../../data/services/product_provider.dart';
-import '../../../data/services/cart_provider.dart';
+import '../../../data/providers/product_provider.dart';
+import '../../../data/providers/cart_provider.dart';
 import '../products/product_list_screen.dart';
 import '../products/product_detail_screen.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ProductProvider>().loadProducts();
-      context.read<ProductProvider>().loadCategories();
+      ref.read(productProvider.notifier).loadProducts();
+      ref.read(productProvider.notifier).loadCategories();
     });
   }
 
@@ -38,8 +38,8 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async {
-            await context.read<ProductProvider>().loadProducts();
-            await context.read<ProductProvider>().loadCategories();
+            await ref.read(productProvider.notifier).loadProducts();
+            await ref.read(productProvider.notifier).loadCategories();
           },
           child: CustomScrollView(
             slivers: [
@@ -80,14 +80,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 icon: const Icon(Icons.clear),
                                 onPressed: () {
                                   _searchController.clear();
-                                  context.read<ProductProvider>().loadProducts();
+                                  ref.read(productProvider.notifier).loadProducts();
                                 },
                               )
                             : null,
                       ),
                       onSubmitted: (value) {
                         if (value.isNotEmpty) {
-                          context.read<ProductProvider>().searchProducts(value);
+                          ref.read(productProvider.notifier).searchProducts(value);
                         }
                       },
                       onChanged: (value) {
@@ -132,9 +132,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildCategoriesSection() {
-    return Consumer<ProductProvider>(
-      builder: (context, provider, child) {
-        if (provider.categories.isEmpty) {
+    return Consumer(
+      builder: (context, productState, child) {
+        final categories = ref.watch(productProvider).categories;
+        if (categories.isEmpty) {
           return const SizedBox.shrink();
         }
 
@@ -156,9 +157,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: provider.categories.length,
+                itemCount: categories.length,
                 itemBuilder: (context, index) {
-                  final category = provider.categories[index];
+                  final category = categories[index];
                   return _buildCategoryItem(category);
                 },
               ),
@@ -233,15 +234,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildProductsGrid() {
-    return Consumer<ProductProvider>(
-      builder: (context, provider, child) {
-        if (provider.isLoading) {
+    return Consumer(
+      builder: (context, productState, child) {
+        final productStateWatch = ref.watch(productProvider);
+        if (productStateWatch.isLoading) {
           return const SliverFillRemaining(
             child: Center(child: CircularProgressIndicator()),
           );
         }
 
-        if (provider.error != null) {
+        if (productStateWatch.error != null) {
           return SliverFillRemaining(
             child: Center(
               child: Column(
@@ -249,10 +251,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   const Icon(Icons.error_outline, size: 48, color: Colors.grey),
                   const SizedBox(height: 16),
-                  Text(provider.error!),
+                  Text(productStateWatch.error!),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: () => provider.loadProducts(),
+                    onPressed: () => ref.read(productProvider.notifier).loadProducts(),
                     child: const Text('Thử lại'),
                   ),
                 ],
@@ -261,7 +263,7 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }
 
-        if (provider.products.isEmpty) {
+        if (productStateWatch.products.isEmpty) {
           return const SliverFillRemaining(
             child: Center(
               child: Text('Không có sản phẩm nào'),
@@ -280,10 +282,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             delegate: SliverChildBuilderDelegate(
               (context, index) {
-                final product = provider.products[index];
+                final product = productStateWatch.products[index];
                 return _buildProductCard(product);
               },
-              childCount: provider.products.length,
+              childCount: productStateWatch.products.length,
             ),
           ),
         );
@@ -386,8 +388,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _showCartNotification() {
     // Hiển thị thông báo giỏ hàng
-    final cartProvider = context.read<CartProvider>();
-    if (cartProvider.hasItems) {
+    final cartState = ref.read(cartProvider);
+    if (cartState.cart.isNotEmpty) {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -399,7 +401,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           content: Text(
-            'Bạn có ${cartProvider.itemCount} sản phẩm trong giỏ hàng.',
+            'Bạn có ${cartState.cart.itemCount} sản phẩm trong giỏ hàng.',
           ),
           actions: [
             TextButton(

@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../data/services/auth_provider.dart';
+import '../../../../data/providers/auth_provider.dart';
 import '../register/register_screen.dart';
 
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   final VoidCallback onLoginSuccess;
 
   const LoginScreen({super.key, required this.onLoginSuccess});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -29,22 +29,25 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final authProvider = context.read<AuthProvider>();
-    final success = await authProvider.login(
+    final authNotifier = ref.read(authProvider.notifier);
+    final authState = ref.read(authProvider);
+    final success = await authNotifier.login(
       _usernameController.text.trim(),
       _passwordController.text,
     );
 
     if (success && mounted) {
       widget.onLoginSuccess();
-    } else if (mounted && authProvider.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(authProvider.error!),
-          backgroundColor: AppTheme.errorColor,
-        ),
-      );
-      authProvider.clearError();
+    } else if (mounted && authState.error != null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(authState.error!),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+      }
+      authNotifier.clearError();
     }
   }
 
@@ -161,14 +164,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 24),
                 // Login Button
-                Consumer<AuthProvider>(
-                  builder: (context, auth, child) {
+                Builder(
+                  builder: (context) {
+                    final authState = ref.watch(authProvider);
                     return ElevatedButton(
-                      onPressed: auth.isLoading ? null : _handleLogin,
+                      onPressed: authState.isLoading ? null : _handleLogin,
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      child: auth.isLoading
+                      child: authState.isLoading
                           ? const SizedBox(
                               height: 20,
                               width: 20,

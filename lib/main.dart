@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/utils/shared_prefs.dart';
-import 'data/services/auth_provider.dart';
-import 'data/services/cart_provider.dart';
-import 'data/services/order_provider.dart';
-import 'data/services/product_provider.dart';
-import 'data/services/theme_provider.dart';
+import 'data/providers/auth_provider.dart';
+import 'data/providers/cart_provider.dart';
+import 'data/providers/order_provider.dart';
+import 'data/providers/product_provider.dart';
+import 'data/providers/theme_provider.dart';
 import 'presentation/splash/splash_screen.dart';
 import 'presentation/auth/login/login_screen.dart';
 import 'presentation/home/home_screen.dart';
@@ -18,34 +18,27 @@ import 'presentation/profile/profile_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SharedPrefs.init();
-  runApp(const EcokaApp());
+  runApp(
+    const ProviderScope(
+      child: EcokaApp(),
+    ),
+  );
 }
 
-class EcokaApp extends StatelessWidget {
+class EcokaApp extends ConsumerWidget {
   const EcokaApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => ProductProvider()),
-        ChangeNotifierProvider(create: (_) => CartProvider()),
-        ChangeNotifierProvider(create: (_) => OrderProvider()),
-      ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, themeProvider, child) {
-          return MaterialApp(
-            title: 'Ecoka',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
-            themeMode: themeProvider.themeMode,
-            home: const MainNavigator(),
-          );
-        },
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeState = ref.watch(themeProvider);
+    
+    return MaterialApp(
+      title: 'Ecoka',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: themeState.themeMode,
+      home: const MainNavigator(),
     );
   }
 }

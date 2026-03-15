@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/product.dart';
-import '../../../data/services/product_provider.dart';
+import '../../../data/providers/product_provider.dart';
 import 'product_detail_screen.dart';
 
-class ProductListScreen extends StatefulWidget {
+class ProductListScreen extends ConsumerStatefulWidget {
   final int? categoryId;
   final String? categoryName;
 
@@ -16,49 +16,51 @@ class ProductListScreen extends StatefulWidget {
   });
 
   @override
-  State<ProductListScreen> createState() => _ProductListScreenState();
+  ConsumerState<ProductListScreen> createState() => _ProductListScreenState();
 }
 
-class _ProductListScreenState extends State<ProductListScreen> {
+class _ProductListScreenState extends ConsumerState<ProductListScreen> {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.categoryId != null) {
-        context.read<ProductProvider>().loadProductsByCategory(widget.categoryId!);
+        ref.read(productProvider.notifier).loadProductsByCategory(widget.categoryId!);
       } else {
-        context.read<ProductProvider>().loadProducts();
+        ref.read(productProvider.notifier).loadProducts();
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final productState = ref.watch(productProvider);
+    
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.categoryName ?? 'Sản phẩm'),
       ),
-      body: Consumer<ProductProvider>(
-        builder: (context, provider, child) {
-          if (provider.isLoading) {
+      body: Builder(
+        builder: (context) {
+          if (productState.isLoading) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          if (provider.error != null) {
+          if (productState.error != null) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Icon(Icons.error_outline, size: 48, color: Colors.grey),
                   const SizedBox(height: 16),
-                  Text(provider.error!),
+                  Text(productState.error!),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () {
                       if (widget.categoryId != null) {
-                        provider.loadProductsByCategory(widget.categoryId!);
+                        ref.read(productProvider.notifier).loadProductsByCategory(widget.categoryId!);
                       } else {
-                        provider.loadProducts();
+                        ref.read(productProvider.notifier).loadProducts();
                       }
                     },
                     child: const Text('Thử lại'),
@@ -68,7 +70,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
             );
           }
 
-          if (provider.products.isEmpty) {
+          if (productState.products.isEmpty) {
             return const Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -87,9 +89,9 @@ class _ProductListScreenState extends State<ProductListScreen> {
           return RefreshIndicator(
             onRefresh: () async {
               if (widget.categoryId != null) {
-                await provider.loadProductsByCategory(widget.categoryId!);
+                await ref.read(productProvider.notifier).loadProductsByCategory(widget.categoryId!);
               } else {
-                await provider.loadProducts();
+                await ref.read(productProvider.notifier).loadProducts();
               }
             },
             child: GridView.builder(
@@ -100,9 +102,9 @@ class _ProductListScreenState extends State<ProductListScreen> {
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
               ),
-              itemCount: provider.products.length,
+              itemCount: productState.products.length,
               itemBuilder: (context, index) {
-                final product = provider.products[index];
+                final product = productState.products[index];
                 return _buildProductCard(product);
               },
             ),

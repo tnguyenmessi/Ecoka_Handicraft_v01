@@ -1,7 +1,12 @@
 class ApiConstants {
-  // API Gateway Base URL - IP máy tính (chạy backend Ecoka_Handicraft_System)
-  // Port 5212 = HTTP (5000 = HTTPS, certificate chỉ dùng cho localhost)
-  static const String baseUrl = 'http://10.10.105.215:5212';
+  // API Gateway Base URL (Ecoka_Handicraft_System/APIGateway)
+  // - Chạy API Gateway: dotnet run --launch-profile https
+  //   → listen https://localhost:5000 + http://localhost:5212
+  // - Emulator Android: 10.0.2.2 = localhost của máy host
+  // - Thiết bị thật: dùng IP máy tính (vd: 10.10.105.215)
+  // Port 5212 = HTTP (tránh lỗi SSL self-signed trên Android)
+  static const String baseUrl = 'http://10.0.2.2:5212';
+  // static const String baseUrl = 'http://10.10.105.215:5212'; // Thiết bị thật
   
   // API Endpoints
   static const String auth = '/auth';

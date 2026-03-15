@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/shared_prefs.dart';
-import '../../../data/services/auth_provider.dart';
-import '../../../data/services/theme_provider.dart';
+import '../../../data/providers/auth_provider.dart';
+import '../../../data/providers/theme_provider.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends ConsumerWidget {
   final VoidCallback onLogout;
 
   const ProfileScreen({super.key, required this.onLogout});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Hồ sơ'),
@@ -104,18 +104,19 @@ class ProfileScreen extends StatelessWidget {
               child: Column(
                 children: [
                   // Dark Mode Toggle
-                  Consumer<ThemeProvider>(
-                    builder: (context, themeProvider, child) {
+                  Builder(
+                    builder: (context) {
+                      final themeState = ref.watch(themeProvider);
                       return _buildMenuItem(
                         context,
-                        icon: themeProvider.isDarkMode
+                        icon: themeState.isDarkMode
                             ? Icons.dark_mode
                             : Icons.light_mode,
                         title: 'Chế độ tối',
                         onTap: () {},
                         trailing: Switch(
-                          value: themeProvider.isDarkMode,
-                          onChanged: (value) => themeProvider.toggleTheme(),
+                          value: themeState.isDarkMode,
+                          onChanged: (value) => ref.read(themeProvider.notifier).toggleTheme(),
                           activeColor: AppTheme.primaryColor,
                         ),
                       );
@@ -144,7 +145,7 @@ class ProfileScreen extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () => _showLogoutDialog(context),
+                onPressed: () => _showLogoutDialog(context, ref),
                 icon: const Icon(Icons.logout),
                 label: const Text('Đăng xuất'),
                 style: ElevatedButton.styleFrom(
@@ -335,7 +336,7 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _showLogoutDialog(BuildContext context) {
+  void _showLogoutDialog(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -348,11 +349,9 @@ class ProfileScreen extends StatelessWidget {
           ),
           ElevatedButton(
             onPressed: () async {
-              await context.read<AuthProvider>().logout();
-              if (context.mounted) {
-                Navigator.pop(context);
-                onLogout();
-              }
+              await ref.read(authProvider.notifier).logout();
+              Navigator.pop(context);
+              onLogout();
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,

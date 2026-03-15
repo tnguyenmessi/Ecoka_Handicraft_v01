@@ -1,40 +1,42 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../data/services/order_provider.dart';
+import '../../../data/providers/order_provider.dart';
 
-class OrderDetailScreen extends StatefulWidget {
+class OrderDetailScreen extends ConsumerStatefulWidget {
   final String orderId;
 
   const OrderDetailScreen({super.key, required this.orderId});
 
   @override
-  State<OrderDetailScreen> createState() => _OrderDetailScreenState();
+  ConsumerState<OrderDetailScreen> createState() => _OrderDetailScreenState();
 }
 
-class _OrderDetailScreenState extends State<OrderDetailScreen> {
+class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<OrderProvider>().loadOrderDetail(widget.orderId);
+      ref.read(orderProvider.notifier).loadOrderDetail(widget.orderId);
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final orderState = ref.watch(orderProvider);
+    
     return Scaffold(
       appBar: AppBar(
         title: Text('Chi tiết đơn hàng #${widget.orderId}'),
       ),
-      body: Consumer<OrderProvider>(
-        builder: (context, provider, child) {
-          if (provider.isLoading) {
+      body: Builder(
+        builder: (context) {
+          if (orderState.isLoading) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final order = provider.selectedOrder;
+          final order = orderState.selectedOrder;
           if (order == null) {
             return const Center(
               child: Text('Không tìm thấy đơn hàng'),
@@ -367,7 +369,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Hủy đơn hàng'),
         content: TextField(
           controller: reasonController,
@@ -378,14 +380,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Không'),
           ),
           ElevatedButton(
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               final success =
-                  await context.read<OrderProvider>().cancelOrder(
+                  await ref.read(orderProvider.notifier).cancelOrder(
                         orderId,
                         reason: reasonController.text.isEmpty
                             ? null

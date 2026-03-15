@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../data/services/product_provider.dart';
-import '../../../data/services/cart_provider.dart';
+import '../../../data/providers/product_provider.dart';
+import '../../../data/providers/cart_provider.dart';
 import '../../../data/services/feedback_service.dart';
 import '../../../data/models/feedback.dart' as models;
 
-class ProductDetailScreen extends StatefulWidget {
+class ProductDetailScreen extends ConsumerStatefulWidget {
   final String productId;
 
   const ProductDetailScreen({super.key, required this.productId});
 
   @override
-  State<ProductDetailScreen> createState() => _ProductDetailScreenState();
+  ConsumerState<ProductDetailScreen> createState() => _ProductDetailScreenState();
 }
 
-class _ProductDetailScreenState extends State<ProductDetailScreen> {
+class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   int _quantity = 1;
   List<models.Feedback> _feedbacks = [];
   bool _isLoadingFeedback = false;
@@ -25,7 +25,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ProductProvider>().loadProductDetail(widget.productId);
+      ref.read(productProvider.notifier).loadProductDetail(widget.productId);
       _loadFeedbacks();
     });
   }
@@ -43,26 +43,27 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Consumer<ProductProvider>(
-        builder: (context, provider, child) {
-          final product = provider.selectedProduct;
+    final productState = ref.watch(productProvider);
+    final product = productState.selectedProduct;
 
-          if (provider.isLoading) {
+    return Scaffold(
+      body: Builder(
+        builder: (context) {
+          if (productState.isLoading) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          if (provider.error != null || product == null) {
+          if (productState.error != null || product == null) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Icon(Icons.error_outline, size: 48, color: Colors.grey),
                   const SizedBox(height: 16),
-                  Text(provider.error ?? 'Không tìm thấy sản phẩm'),
+                  Text(productState.error ?? 'Không tìm thấy sản phẩm'),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: () => provider.loadProductDetail(widget.productId),
+                    onPressed: () => ref.read(productProvider.notifier).loadProductDetail(widget.productId),
                     child: const Text('Thử lại'),
                   ),
                 ],
@@ -387,79 +388,75 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Widget _buildBottomBar() {
-    return Consumer<ProductProvider>(
-      builder: (context, provider, child) {
-        final product = provider.selectedProduct;
-        if (product == null) return const SizedBox.shrink();
+    final productState = ref.watch(productProvider);
+    final product = productState.selectedProduct;
+    if (product == null) return const SizedBox.shrink();
 
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 10,
-                offset: const Offset(0, -5),
-              ),
-            ],
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 10,
+            offset: const Offset(0, -5),
           ),
-          child: SafeArea(
-            child: Row(
-              children: [
-                // Quantity Selector
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade300),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.remove),
-                        onPressed: _quantity > 1
-                            ? () => setState(() => _quantity--)
-                            : null,
-                      ),
-                      Text(
-                        '$_quantity',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.add),
-                        onPressed: () => setState(() => _quantity++),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                // Add to Cart Button
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: product.stockQuantity != null && product.stockQuantity! > 0
-                        ? () => _addToCart(product)
+        ],
+      ),
+      child: SafeArea(
+        child: Row(
+          children: [
+            // Quantity Selector
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey.shade300),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.remove),
+                    onPressed: _quantity > 1
+                        ? () => setState(() => _quantity--)
                         : null,
-                    icon: const Icon(Icons.shopping_cart_outlined),
-                    label: const Text('Thêm vào giỏ'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  Text(
+                    '$_quantity',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                ),
-              ],
+                  IconButton(
+                    icon: const Icon(Icons.add),
+                    onPressed: () => setState(() => _quantity++),
+                  ),
+                ],
+              ),
             ),
-          ),
-        );
-      },
+            const SizedBox(width: 16),
+            // Add to Cart Button
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: product.stockQuantity != null && product.stockQuantity! > 0
+                    ? () => _addToCart(product)
+                    : null,
+                icon: const Icon(Icons.shopping_cart_outlined),
+                label: const Text('Thêm vào giỏ'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   void _addToCart(product) async {
-    final cartProvider = context.read<CartProvider>();
-    await cartProvider.addToCart(product, quantity: _quantity);
+    await ref.read(cartProvider.notifier).addToCart(product, quantity: _quantity);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
