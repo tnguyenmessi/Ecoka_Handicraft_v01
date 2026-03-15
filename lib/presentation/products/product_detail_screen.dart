@@ -78,9 +78,9 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                 expandedHeight: 300,
                 pinned: true,
                 flexibleSpace: FlexibleSpaceBar(
-                  background: product.mainImage != null
+                  background: product.fullMainImageUrl.isNotEmpty
                       ? Image.network(
-                          product.mainImage!,
+                          product.fullMainImageUrl,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) {
                             return Container(

@@ -316,9 +316,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 decoration: BoxDecoration(
                   color: Colors.grey.shade100,
                 ),
-                child: product.mainImage != null
+                child: product.fullMainImageUrl.isNotEmpty
                     ? Image.network(
-                        product.mainImage!,
+                        product.fullMainImageUrl,
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) {
                           return const Icon(

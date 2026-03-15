@@ -31,6 +31,27 @@ class Product {
     this.category,
   });
 
+  String get fullMainImageUrl {
+    if (mainImage == null || mainImage!.isEmpty) return '';
+    // If already has http/https, return as is
+    if (mainImage!.startsWith('http://') || mainImage!.startsWith('https://')) {
+      return mainImage!;
+    }
+    // Add API Gateway base URL for relative paths
+    return 'http://10.0.2.2:5212$mainImage';
+  }
+
+  List<String>? get fullImageUrls {
+    if (images == null || images!.isEmpty) return null;
+    return images!.map((img) {
+      if (img.isEmpty) return '';
+      if (img.startsWith('http://') || img.startsWith('https://')) {
+        return img;
+      }
+      return 'http://10.0.2.2:5212$img';
+    }).toList();
+  }
+
   factory Product.fromJson(Map<String, dynamic> json) {
     return Product(
       productId: json['productID'] ?? json['productId'] ?? '',
@@ -38,18 +59,19 @@ class Product {
       categoryName: json['categoryName'],
       originalPrice: _parseDouble(json['originalPrice'] ?? json['price']),
       finalPrice: _parseDouble(json['finalPrice'] ?? json['price']),
-      mainImage: json['mainImage'],
+      // Handle case sensitivity: MainImage (backend) -> mainImage (flutter)
+      mainImage: json['mainImage'] ?? json['MainImage'],
       description: json['description'],
       material: json['material'],
       discount: _parseDoubleNullable(json['discount']),
       stockQuantity: json['stockQuantity'],
       status: json['status'],
       categoryId: json['categoryID'] ?? json['categoryId'],
-      images: json['images'] != null 
-          ? List<String>.from(json['images']) 
+      images: json['images'] != null
+          ? List<String>.from(json['images'])
           : null,
-      category: json['category'] != null 
-          ? Category.fromJson(json['category']) 
+      category: json['category'] != null
+          ? Category.fromJson(json['category'])
           : null,
     );
   }

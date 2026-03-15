@@ -23,7 +23,7 @@ class CartService {
         'productName': product.productName,
         'price': product.finalPrice,
         'quantity': quantity,
-        'image': product.mainImage,
+        'image': product.fullMainImageUrl,
       });
     }
 
